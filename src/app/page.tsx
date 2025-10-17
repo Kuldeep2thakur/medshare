@@ -14,6 +14,7 @@ import { featuredMedicines } from '@/lib/data';
 import MedicineCard from '@/components/medicine-card';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import Link from 'next/link';
 
 const heroImage = PlaceHolderImages.find((img) => img.id === 'hero-image');
 
@@ -74,7 +75,9 @@ export default function Home() {
               </Button>
             </div>
             <div className="mt-6 flex gap-4">
-              <Button variant="accent" size="lg" className="bg-accent hover:bg-accent/90">Donate Medicine</Button>
+              <Button variant="accent" size="lg" asChild className="bg-accent hover:bg-accent/90">
+                <Link href="/add-medicine">Donate Medicine</Link>
+              </Button>
               <Button variant="secondary" size="lg">Request Medicine</Button>
             </div>
           </div>
@@ -250,8 +253,8 @@ export default function Home() {
               the support you need.
             </p>
             <div className="mt-8 flex justify-center gap-4">
-              <Button size="lg" className="bg-accent text-accent-foreground hover:bg-accent/90">
-                Become a Donor
+              <Button size="lg" asChild className="bg-accent text-accent-foreground hover:bg-accent/90">
+                <Link href="/add-medicine">Become a Donor</Link>
               </Button>
               <Button size="lg" variant="secondary">
                 Register as an NGO
