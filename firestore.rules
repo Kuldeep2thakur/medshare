@@ -1,0 +1,167 @@
+/**
+ * @file Firestore Security Rules for MedShare Platform
+ *
+ * @description This ruleset enforces a user-ownership model for user profiles and messages,
+ * allows public read access to medicine listings with owner-only writes, and restricts
+ * transaction access to involved users. It also manages verifications and NGO profiles
+ * with appropriate authorization.
+ *
+ * @dataStructure
+ * - /users/{userId}: Stores user profiles.
+ * - /medicines/{medicineId}: Stores medicine listings with a denormalized donorId for authorization.
+ * - /transactions/{transactionId}: Stores transaction records.
+ * - /users/{userId}/messages/{messageId}: Stores user-specific messages.
+ * - /conversations/{conversationId}: Stores conversation metadata, enabling secure list operations.
+ * - /verifications/{verificationId}: Stores verification records for medicine listings.
+ * - /ngos/{ngoId}: Stores NGO profiles.
+ *
+ * @keySecurityDecisions
+ * - Users can only read/write their own profile data.
+ * - Medicine listings are publicly readable, but only the owner (donor) can modify them.
+ * - Transactions are only accessible to the buyer, donor, and admins (not yet implemented).
+ * - Messages are private to the user.
+ * - Listing of all users is disallowed for privacy.
+ * - Data shape is not strictly validated for prototyping speed.
+ *
+ * @denormalizationForAuthorization
+ * - Medicine documents include a `donorId` field to avoid costly `get()` calls to the `/users/{userId}` collection for authorization.
+ *
+ * @structuralSegregation
+ * - User-specific messages are stored in a subcollection (`/users/{userId}/messages/{messageId}`) for better security and query performance compared to storing all messages in a single collection with a user ID field.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * @description Enforces document ownership for user profiles. Only the user can read and write their own profile.
+     * @path /users/{userId}
+     * @allow (create) - User with ID 'user123' creates their profile: `request.auth.uid == 'user123'`
+     * @allow (get, update, delete) - User with ID 'user123' reads their profile: `request.auth.uid == 'user123'`
+     * @deny (create) - User with ID 'user456' attempts to create a profile for 'user123': `request.auth.uid != 'user123'`
+     * @deny (get, update, delete) - User with ID 'user456' attempts to read 'user123' profile: `request.auth.uid != 'user123'`
+     * @principle Enforces document ownership for writes.
+     */
+    match /users/{userId} {
+      function isOwner(userId) {
+        return request.auth != null && request.auth.uid == userId;
+      }
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && request.resource.data.id == userId;
+      allow update: if isOwner(userId) && resource.data.id == userId;
+      allow delete: if isOwner(userId) && resource.data.id == userId && resource != null;
+    }
+
+    /**
+     * @description Allows public read access to medicine listings but restricts modifications to the donor.
+     * @path /medicines/{medicineId}
+     * @allow (get, list) - Any user can read medicine listings.
+     * @allow (create) - User with ID 'user123' creates a medicine listing with donorId: `request.auth.uid == 'user123' && request.resource.data.donorId == 'user123'`
+     * @allow (update, delete) - User with ID 'user123' modifies medicine listing with donorId: `request.auth.uid == 'user123' && resource.data.donorId == 'user123'`
+     * @deny (create) - User with ID 'user456' creates a medicine listing with donorId: `request.auth.uid == 'user456' && request.resource.data.donorId == 'user123'`
+     * @deny (update, delete) - User with ID 'user456' attempts to modify medicine listing owned by 'user123': `request.auth.uid == 'user456' && resource.data.donorId == 'user123'`
+     * @principle Allows public read access while enforcing document ownership for writes.
+     */
+    match /medicines/{medicineId} {
+      function isOwner(userId) {
+        return request.auth != null && request.auth.uid == userId;
+      }
+      allow get: if true;
+      allow list: if true;
+      allow create: if isOwner(request.resource.data.donorId) && request.resource.data.donorId == request.auth.uid;
+      allow update: if isOwner(resource.data.donorId) && resource != null;
+      allow delete: if isOwner(resource.data.donorId) && resource != null;
+    }
+
+    /**
+     * @description Restricts access to transaction records to involved users (buyer/donor).
+     * @path /transactions/{transactionId}
+     * @allow (get) - User with ID 'user123' reads transaction where they are buyer or donor.
+     * @allow (list) - Listing transactions is generally restricted.
+     * @allow (create) - A user creates a new transaction.
+     * @deny (update, delete) - Updating or deleting transactions is forbidden.
+     * @principle Restricts access to a user's own data tree.
+     */
+    match /transactions/{transactionId} {
+      function isBuyerOrDonor(buyerId, donorId) {
+        return request.auth != null && (request.auth.uid == buyerId || request.auth.uid == donorId);
+      }
+      allow get: if isBuyerOrDonor(resource.data.buyerId, resource.data.donorId);
+      allow list: if false;
+      allow create: if isBuyerOrDonor(request.resource.data.buyerId, request.resource.data.donorId);
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    /**
+     * @description Enforces document ownership for messages. Only the user can read and write their own messages.
+     * @path /users/{userId}/messages/{messageId}
+     * @allow (create) - User with ID 'user123' creates a message in their own subcollection: `request.auth.uid == 'user123'`
+     * @allow (get, update, delete) - User with ID 'user123' reads their own message: `request.auth.uid == 'user123'`
+     * @deny (create) - User with ID 'user456' attempts to create a message for 'user123': `request.auth.uid != 'user123'`
+     * @deny (get, update, delete) - User with ID 'user456' attempts to read a message from 'user123': `request.auth.uid != 'user123'`
+     * @principle Enforces document ownership for writes.
+     */
+    match /users/{userId}/messages/{messageId} {
+      function isOwner(userId) {
+        return request.auth != null && request.auth.uid == userId;
+      }
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.senderId == userId;
+      allow update: if isOwner(userId) && resource.data.senderId == userId && resource != null;
+      allow delete: if isOwner(userId) && resource.data.senderId == userId && resource != null;
+    }
+
+     /**
+      * @description Allows read access to conversations for participating users (sender/receiver), and restricts write access.
+      * @path /conversations/{conversationId}
+      * @allow (get) - User with ID 'user123' reads conversation they participate in.
+      * @allow (list) - User with ID 'user123' lists conversations where they are sender or receiver.
+      * @deny (create, update, delete) - Creating, updating, or deleting conversations is forbidden.
+      * @principle Restricts access to a user's own conversations.
+      */
+     match /conversations/{conversationId} {
+      function isParticipant(senderId, receiverId) {
+        return request.auth != null && (request.auth.uid == senderId || request.auth.uid == receiverId);
+      }
+
+      allow get: if isParticipant(resource.data.senderId, resource.data.receiverId);
+      allow list: if request.auth != null && (resource.data.senderId == request.auth.uid || resource.data.receiverId == request.auth.uid);
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    /**
+     * @description Allows anyone to read verification records, but restricts write access.
+     * @path /verifications/{verificationId}
+     * @allow (get, list) - Any user can read verification records.
+     * @allow (create, update, delete) - Only admins can create or update verification records. // TODO: Implement admin role check
+     * @principle Allows public read access while restricting write access to admins.
+     */
+    match /verifications/{verificationId} {
+      allow get: if true;
+      allow list: if true;
+      allow create: if false; // TODO: Add admin role check
+      allow update: if false; // TODO: Add admin role check
+      allow delete: if false; // TODO: Add admin role check
+    }
+
+    /**
+     * @description Allows anyone to read NGO profiles, but restricts write access.
+     * @path /ngos/{ngoId}
+     * @allow (get, list) - Any user can read NGO profiles.
+     * @allow (create, update, delete) - Only admins can create or update NGO profiles. // TODO: Implement admin role check
+     * @principle Allows public read access while restricting write access to admins.
+     */
+    match /ngos/{ngoId} {
+      allow get: if true;
+      allow list: if true;
+      allow create: if false; // TODO: Add admin role check
+      allow update: if false; // TODO: Add admin role check
+      allow delete: if false; // TODO: Add admin role check
+    }
+  }
+}
