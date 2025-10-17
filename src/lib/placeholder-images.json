@@ -1,3 +1,34 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "hero-image",
+      "description": "A compassionate healthcare professional holding a patient's hand.",
+      "imageUrl": "https://picsum.photos/seed/hero/1920/1080",
+      "imageHint": "healthcare compassionate"
+    },
+    {
+      "id": "paracetamol-box",
+      "description": "A box of Paracetamol tablets.",
+      "imageUrl": "https://picsum.photos/seed/paracetamol/400/300",
+      "imageHint": "medicine box"
+    },
+    {
+      "id": "amoxicillin-box",
+      "description": "A box of Amoxicillin capsules.",
+      "imageUrl": "https://picsum.photos/seed/amoxicillin/400/300",
+      "imageHint": "medicine box"
+    },
+    {
+      "id": "metformin-box",
+      "description": "A box of Metformin tablets for diabetes.",
+      "imageUrl": "https://picsum.photos/seed/metformin/400/300",
+      "imageHint": "medicine box"
+    },
+    {
+      "id": "atorvastatin-box",
+      "description": "A box of Atorvastatin tablets for cholesterol.",
+      "imageUrl": "https://picsum.photos/seed/atorvastatin/400/300",
+      "imageHint": "medicine box"
+    }
+  ]
 }
