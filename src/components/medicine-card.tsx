@@ -10,16 +10,15 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { type Medicine } from '@/lib/types';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { cn } from '@/lib/utils';
 import { format, differenceInDays } from 'date-fns';
+import Link from 'next/link';
 
 type MedicineCardProps = {
   medicine: Medicine;
 };
 
 export default function MedicineCard({ medicine }: MedicineCardProps) {
-  const image = PlaceHolderImages.find((img) => img.id === medicine.imageId);
   const expiryDate = new Date(medicine.expiryDate);
   const daysUntilExpiry = differenceInDays(expiryDate, new Date());
 
@@ -33,14 +32,13 @@ export default function MedicineCard({ medicine }: MedicineCardProps) {
     <Card className="flex flex-col overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-1">
       <CardHeader className="p-0">
         <div className="relative aspect-[4/3] w-full">
-          {image ? (
+          {medicine.conditionPhotoURL ? (
             <Image
-              src={image.imageUrl}
+              src={medicine.conditionPhotoURL}
               alt={medicine.medicineName}
               fill
               className="object-cover"
               sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-              data-ai-hint={image.imageHint}
             />
           ) : (
             <div className="w-full h-full bg-muted flex items-center justify-center">
@@ -76,10 +74,14 @@ export default function MedicineCard({ medicine }: MedicineCardProps) {
         </div>
       </CardContent>
       <CardFooter className="p-4 pt-0">
-        <Button className="w-full">
-          {medicine.donationType === 'donate' ? 'Request' : `View | ${new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(medicine.price || 0)}`}
+        <Button className="w-full" asChild>
+          <Link href={`/medicines/${medicine.id}`}>
+            {medicine.donationType === 'donate' ? 'Request' : `View | ${new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(medicine.price || 0)}`}
+          </Link>
         </Button>
       </CardFooter>
     </Card>
   );
 }
+
+    

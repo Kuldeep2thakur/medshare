@@ -1,3 +1,5 @@
+'use client';
+
 import Image from 'next/image';
 import {
   HeartHandshake,
@@ -10,11 +12,14 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
-import { featuredMedicines } from '@/lib/data';
 import MedicineCard from '@/components/medicine-card';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import Link from 'next/link';
+import { useCollection, useMemoFirebase } from '@/firebase';
+import { collection, limit, query, where } from 'firebase/firestore';
+import { useFirestore } from '@/firebase/provider';
+import { Skeleton } from '@/components/ui/skeleton';
 
 const heroImage = PlaceHolderImages.find((img) => img.id === 'hero-image');
 
@@ -40,6 +45,20 @@ const testimonials = [
 ];
 
 export default function Home() {
+  const firestore = useFirestore();
+
+  const medicinesQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(
+        collection(firestore, 'medicines'),
+        where('status', '==', 'available'),
+        limit(4)
+    );
+  }, [firestore]);
+
+  const { data: medicines, isLoading } = useCollection(medicinesQuery);
+
+
   return (
     <div className="flex flex-col min-h-screen">
       <main className="flex-1">
@@ -69,9 +88,11 @@ export default function Home() {
                 placeholder="Search for medicines..."
                 className="flex-1 bg-white/90 text-black placeholder:text-gray-500"
               />
-              <Button type="submit" size="lg" className="bg-primary hover:bg-primary/90">
-                <Search className="h-5 w-5 mr-2" />
-                Search
+              <Button asChild type="submit" size="lg" className="bg-primary hover:bg-primary/90">
+                <Link href="/medicines">
+                  <Search className="h-5 w-5 mr-2" />
+                  Search
+                </Link>
               </Button>
             </div>
             <div className="mt-6 flex gap-4">
@@ -145,12 +166,23 @@ export default function Home() {
               </p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-              {featuredMedicines.map((medicine) => (
-                <MedicineCard key={medicine.id} medicine={medicine} />
+              {isLoading && Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="flex flex-col space-y-3">
+                  <Skeleton className="h-[225px] w-full rounded-xl" />
+                  <div className="space-y-2">
+                    <Skeleton className="h-4 w-[250px]" />
+                    <Skeleton className="h-4 w-[200px]" />
+                  </div>
+                </div>
+              ))}
+              {medicines?.map((medicine) => (
+                <MedicineCard key={medicine.id} medicine={medicine as any} />
               ))}
             </div>
             <div className="text-center mt-12">
-              <Button size="lg" variant="outline">View All Medicines</Button>
+              <Button size="lg" variant="outline" asChild>
+                <Link href="/medicines">View All Medicines</Link>
+              </Button>
             </div>
           </div>
         </section>
@@ -266,3 +298,5 @@ export default function Home() {
     </div>
   );
 }
+
+    

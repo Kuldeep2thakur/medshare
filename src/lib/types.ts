@@ -7,8 +7,10 @@ export type Medicine = {
   expiryDate: string; // ISO 8601 format
   price?: number;
   donationType: 'donate' | 'sell';
-  imageId: string;
+  conditionPhotoURL: string;
   donorId: string;
   status: 'available' | 'sold' | 'expired';
   verified: boolean;
 };
+
+    

@@ -29,17 +29,19 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
-import { CalendarIcon, Loader2, Sparkles, Upload } from 'lucide-react';
+import { CalendarIcon, Loader2, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
-import { useAuth, useFirestore, useUser } from '@/firebase';
+import { useFirestore, useUser } from '@/firebase';
 import { addDoc, collection } from 'firebase/firestore';
 import React from 'react';
 import { suggestMedicineDescription } from '@/ai/flows/suggest-medicine-description';
 import { verifyMedicinePackaging } from '@/ai/flows/verify-medicine-packaging';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
+
 
 const formSchema = z
   .object({
@@ -128,7 +130,7 @@ export default function AddMedicinePage() {
 
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
-    if (!user) {
+    if (!user || !firestore) {
         toast({
             variant: 'destructive',
             title: 'Not authenticated',
@@ -139,7 +141,8 @@ export default function AddMedicinePage() {
     setIsSubmitting(true);
 
     try {
-        const photoDataUri = await toDataURL(values.conditionPhoto);
+        const photoFile = values.conditionPhoto as File;
+        const photoDataUri = await toDataURL(photoFile);
         
         // AI Verification
         const verificationResult = await verifyMedicinePackaging({ photoDataUri });
@@ -154,24 +157,28 @@ export default function AddMedicinePage() {
             return;
         }
 
-        // TODO: Upload image to Firebase Storage and get URL
-        const conditionPhotoURL = 'https://placehold.co/400x300';
+        // Upload image to Firebase Storage
+        const storage = getStorage();
+        const storageRef = ref(storage, `medicine-photos/${user.uid}/${Date.now()}-${photoFile.name}`);
+        const uploadResult = await uploadBytes(storageRef, photoFile);
+        const conditionPhotoURL = await getDownloadURL(uploadResult.ref);
 
         await addDoc(collection(firestore, 'medicines'), {
             ...values,
+            conditionPhoto: null, // Don't store the file object in Firestore
             expiryDate: values.expiryDate.toISOString(),
             conditionPhotoURL,
             price: values.donationType === 'sell' ? values.price : 0,
             donorId: user.uid,
             status: 'available',
-            verified: true, // Auto-verified by AI for now
+            verified: true, // Auto-verified by AI
         });
 
         toast({
             title: 'Medicine Listed!',
             description: `${values.medicineName} has been successfully listed for the community.`,
         });
-        router.push('/');
+        router.push('/medicines');
     } catch (error: any) {
         console.error("Error adding document: ", error);
         toast({
@@ -425,3 +432,5 @@ export default function AddMedicinePage() {
     </div>
   );
 }
+
+    

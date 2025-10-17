@@ -3,10 +3,10 @@ import { Medicine } from './types';
 const getFutureDate = (days: number): string => {
   const date = new Date();
   date.setDate(date.getDate() + days);
-  return date.toISOString().split('T')[0];
+  return date.toISOString();
 };
 
-export const featuredMedicines: Medicine[] = [
+export const featuredMedicines: Omit<Medicine, 'conditionPhotoURL' | 'imageId'> & { imageId: string }[] = [
   {
     id: '1',
     medicineName: 'Paracetamol 500mg',
@@ -62,3 +62,5 @@ export const featuredMedicines: Medicine[] = [
     verified: true,
   },
 ];
+
+    
