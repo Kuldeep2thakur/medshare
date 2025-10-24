@@ -2,14 +2,12 @@
  * @file Firestore Security Rules for MedShare Platform
  *
  * @description This ruleset enforces a user-ownership model for user profiles and messages,
- * allows public read access to medicine listings with owner-only writes, and restricts
- * transaction access to involved users. It also manages verifications and NGO profiles
+ * allows public read access to medicine listings with owner-only writes, and manages verifications and NGO profiles
  * with appropriate authorization.
  *
  * @dataStructure
  * - /users/{userId}: Stores user profiles.
  * - /medicines/{medicineId}: Stores medicine listings with a denormalized donorId for authorization.
- * - /transactions/{transactionId}: Stores transaction records.
  * - /users/{userId}/messages/{messageId}: Stores user-specific messages.
  * - /conversations/{conversationId}: Stores conversation metadata, enabling secure list operations.
  * - /verifications/{verificationId}: Stores verification records for medicine listings.
@@ -18,7 +16,6 @@
  * @keySecurityDecisions
  * - Users can only read/write their own profile data.
  * - Medicine listings are publicly readable, but only the owner (donor) can modify them.
- * - Transactions are only accessible to the buyer, donor, and admins (not yet implemented).
  * - Messages are private to the user.
  * - Listing of all users is disallowed for privacy.
  * - Data shape is not strictly validated for prototyping speed.

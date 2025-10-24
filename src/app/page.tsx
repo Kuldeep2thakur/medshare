@@ -96,7 +96,7 @@ export default function Home() {
               </Button>
             </div>
             <div className="mt-6 flex gap-4">
-              <Button variant="accent" size="lg" asChild className="bg-accent hover:bg-accent/90">
+              <Button variant="default" size="lg" asChild className="bg-accent hover:bg-accent/90">
                 <Link href="/add-medicine">Donate Medicine</Link>
               </Button>
               <Button variant="secondary" size="lg">Request Medicine</Button>
