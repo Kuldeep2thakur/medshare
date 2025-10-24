@@ -29,19 +29,18 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { CalendarIcon, Loader2, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import { useFirestore, useUser } from '@/firebase';
+import { uploadToCloudinary } from '@/lib/cloudinary';
 import { addDoc, collection } from 'firebase/firestore';
 import React from 'react';
 import { suggestMedicineDescription } from '@/ai/flows/suggest-medicine-description';
 import { verifyMedicinePackaging } from '@/ai/flows/verify-medicine-packaging';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
-
 
 const formSchema = z
   .object({
@@ -119,7 +118,7 @@ export default function AddMedicinePage() {
       setIsSuggesting(false);
     }
   };
-  
+
   const toDataURL = (file: File): Promise<string> =>
   new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -143,10 +142,13 @@ export default function AddMedicinePage() {
     try {
         const photoFile = values.conditionPhoto as File;
         const photoDataUri = await toDataURL(photoFile);
-        
+
+        console.log('Starting AI verification...');
+
         // AI Verification
         const verificationResult = await verifyMedicinePackaging({ photoDataUri });
-        
+        console.log('AI verification result:', verificationResult);
+
         if (!verificationResult.isAcceptable) {
             toast({
                 variant: 'destructive',
@@ -157,11 +159,14 @@ export default function AddMedicinePage() {
             return;
         }
 
-        // Upload image to Firebase Storage
-        const storage = getStorage();
-        const storageRef = ref(storage, `medicine-photos/${user.uid}/${Date.now()}-${photoFile.name}`);
-        const uploadResult = await uploadBytes(storageRef, photoFile);
-        const conditionPhotoURL = await getDownloadURL(uploadResult.ref);
+        console.log('Starting Cloudinary upload...');
+
+        // Upload image to Cloudinary instead of Firebase Storage
+        const uploadResult = await uploadToCloudinary(photoFile, 'medicine-photos');
+        const conditionPhotoURL = uploadResult.secure_url;
+        console.log('Cloudinary upload successful:', conditionPhotoURL);
+
+        console.log('Adding document to Firestore...');
 
         await addDoc(collection(firestore, 'medicines'), {
             ...values,
@@ -174,13 +179,15 @@ export default function AddMedicinePage() {
             verified: true, // Auto-verified by AI
         });
 
+        console.log('Document added successfully');
+
         toast({
             title: 'Medicine Listed!',
             description: `${values.medicineName} has been successfully listed for the community.`,
         });
         router.push('/medicines');
     } catch (error: any) {
-        console.error("Error adding document: ", error);
+        console.error("Error in form submission: ", error);
         toast({
             variant: 'destructive',
             title: 'Uh oh! Something went wrong.',
@@ -190,7 +197,7 @@ export default function AddMedicinePage() {
         setIsSubmitting(false);
     }
   }
-  
+
   if (!user) {
     return (
         <div className="container mx-auto py-12 px-4 text-center">
@@ -290,7 +297,7 @@ export default function AddMedicinePage() {
               </FormItem>
             )}
           />
-          
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             <FormField
               control={form.control}
@@ -336,7 +343,7 @@ export default function AddMedicinePage() {
                         mode="single"
                         selected={field.value}
                         onSelect={field.onChange}
-                        disabled={(date) =>
+                        disabled={(date: Date) =>
                           date < new Date() || date < new Date('1900-01-01')
                         }
                         initialFocus
@@ -408,11 +415,11 @@ export default function AddMedicinePage() {
               <FormItem>
                 <FormLabel>Photo of Medicine Condition</FormLabel>
                 <FormControl>
-                    <Input 
-                        type="file" 
+                    <Input
+                        type="file"
                         accept="image/*"
-                        onChange={(e) => onChange(e.target.files ? e.target.files[0] : null)}
-                        {...rest} 
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.files ? e.target.files[0] : null)}
+                        {...rest}
                     />
                 </FormControl>
                 <FormDescription>
@@ -432,5 +439,3 @@ export default function AddMedicinePage() {
     </div>
   );
 }
-
-    

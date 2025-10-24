@@ -75,26 +75,6 @@ service cloud.firestore {
     }
 
     /**
-     * @description Restricts access to transaction records to involved users (buyer/donor).
-     * @path /transactions/{transactionId}
-     * @allow (get) - User with ID 'user123' reads transaction where they are buyer or donor.
-     * @allow (list) - Listing transactions is generally restricted.
-     * @allow (create) - A user creates a new transaction.
-     * @deny (update, delete) - Updating or deleting transactions is forbidden.
-     * @principle Restricts access to a user's own data tree.
-     */
-    match /transactions/{transactionId} {
-      function isBuyerOrDonor(buyerId, donorId) {
-        return request.auth != null && (request.auth.uid == buyerId || request.auth.uid == donorId);
-      }
-      allow get: if isBuyerOrDonor(resource.data.buyerId, resource.data.donorId);
-      allow list: if false;
-      allow create: if isBuyerOrDonor(request.resource.data.buyerId, request.resource.data.donorId);
-      allow update: if false;
-      allow delete: if false;
-    }
-
-    /**
      * @description Enforces document ownership for messages. Only the user can read and write their own messages.
      * @path /users/{userId}/messages/{messageId}
      * @allow (create) - User with ID 'user123' creates a message in their own subcollection: `request.auth.uid == 'user123'`

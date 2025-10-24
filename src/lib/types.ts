@@ -12,5 +12,3 @@ export type Medicine = {
   status: 'available' | 'sold' | 'expired';
   verified: boolean;
 };
-
-    
